@@ -418,7 +418,17 @@ export function validate(advice, ids, analysis) {
         flag(id || '（空白）', `${name}的購買建議`);
         continue;
       }
-      if (!buy.some((x) => x.id === id)) buy.push({ id, reason: cleanText(b.reason, name) });
+      if (buy.some((x) => x.id === id)) continue;
+      if (ids[id].kind === 'owned') {
+        // 庫存裡已經有的顏料被放進購買建議：快用完、用完是合理的「補貨」；存量還夠就標示出來
+        const p = ids[id].paint;
+        if (usable(p) && p.status !== 'low') {
+          issues.push({ type: 'restock', text: `AI 建議購買 ${id}，但你的庫存還有（${STATUSES[p.status]}），已改標為「補貨」，不一定要買（${name}）。` });
+        }
+        buy.push({ id, reason: cleanText(b.reason, name), restock: true });
+        continue;
+      }
+      buy.push({ id, reason: cleanText(b.reason, name) });
     }
     out.parts.push({ part: name, use, buy, mix: cleanText(part.mix, name), buy_note: cleanText(part.buy_note, name) });
   }

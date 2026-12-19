@@ -1,5 +1,5 @@
 // AI 配色助理畫面：輸入想塗的東西（文字＋參考圖）→ 從我的庫存給配色、缺色的購買建議、塗裝步驟。
-import { S, be, add, byId, brandName, paintName, findDuplicates, seriesOf, loadAll } from './store.js';
+import { S, be, add, patch, byId, brandName, paintName, findDuplicates, seriesOf, loadAll, shoppingReason } from './store.js';
 import { FINISHES } from './constants.js';
 import { esc, $, toast, fail, pickFile, resizeImage, today, confirmModal } from './ui.js';
 import { actions, refresh, go } from './core.js';
@@ -108,7 +108,7 @@ export function renderAssistant() {
 
   ${running || st.done.size || st.error ? renderProgress() : ''}
   ${st.error ? `<div class="notice error"><p><b>發生錯誤：</b>${esc(st.error)}</p></div>` : ''}
-  ${st.result ? renderResult() : ''}`;
+  ${st.result ? safeResult() : ''}`;
 }
 
 function renderProgress() {
@@ -116,6 +116,17 @@ function renderProgress() {
     const cls = st.done.has(k) ? 'done' : st.stage === k ? 'now' : '';
     return `<li class="${cls}"><b>${name}</b><span>${desc}</span></li>`;
   }).join('')}</ol>`;
+}
+
+// 結果畫面出錯時，不要讓整頁卡住，改顯示錯誤並保留原始回應供除錯
+function safeResult() {
+  try {
+    return renderResult();
+  } catch (e) {
+    console.error(e);
+    return `<div class="notice error"><p><b>顯示結果時發生錯誤：</b>${esc(e.message)}。請再按一次「產生建議」，或把這個畫面截圖回報。</p></div>
+      <details class="ai-debug"><summary>Gemini 的原始回應</summary><pre>${esc(st.raw[1]?.text || '')}</pre></details>`;
+  }
 }
 
 function renderResult() {
@@ -145,6 +156,12 @@ function renderResult() {
         ${u.note ? `<p>${rich(u.note)}</p>` : ''}</li>`;
     }).join('');
     const buyRows = p.buy.map((b) => {
+      if (ids[b.id].kind === 'owned') {
+        const paint = ids[b.id].paint;
+        return `<li>${chip(b.id)}<span class="tag warn">補貨</span>
+          ${shoppingReason(paint) ? '<span class="tag">已在購物清單</span>' : `<button class="btn small" data-act="ai-restock" data-id="${paint.id}">標成快用完</button>`}
+          ${b.reason ? `<p>${rich(b.reason)}</p>` : ''}</li>`;
+      }
       const it = ids[b.id].item;
       const addedId = st.added.get(b.id);
       return `<li>${chip(b.id)}<span class="muted">${esc(it.series)}</span>
@@ -317,6 +334,12 @@ async function addCatalogItem(id) {
   return paint;
 }
 
+actions['ai-restock'] = async (el) => {
+  const p = await patch('paints', el.dataset.id, { status: 'low' });
+  toast(`已標成快用完，會出現在購物清單：${[p.code, paintName(p)].filter(Boolean).join(' ')}`);
+  refresh();
+};
+
 actions['ai-buy'] = async (el) => {
   const p = await addCatalogItem(el.dataset.id);
   toast(`已加入購物清單：${[p.code, p.name].filter(Boolean).join(' ')}`);
@@ -327,7 +350,7 @@ actions['ai-buy'] = async (el) => {
 actions['ai-save-project'] = async () => {
   const r = st.result;
   const a = st.analysis;
-  const buyIds = [...new Set(r.parts.flatMap((p) => p.buy.map((b) => b.id)))];
+  const buyIds = [...new Set(r.parts.flatMap((p) => p.buy.map((b) => b.id)))].filter((id) => st.retrieval.ids[id].kind === 'buy');
   const ok = await confirmModal({
     title: `存成計畫「${a.subject || '新計畫'}」？`,
     body: `會建立 ${r.parts.length} 個部位、${r.steps.length} 個塗層。${buyIds.length ? `建議購買的 ${buyIds.length} 種顏料會一起加入購物清單。` : ''}`,
