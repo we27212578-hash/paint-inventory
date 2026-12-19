@@ -28,7 +28,7 @@ const write = (k, v) => {
     else localStorage.removeItem(k);
   } catch { /* 無法儲存 */ }
 };
-export const aiSettings = () => ({ key: read('pi-gemini-key'), model: read('pi-gemini-model') || 'gemini-2.5-flash' });
+export const aiSettings = () => ({ key: read('pi-gemini-key'), model: read('pi-gemini-model') || 'gemini-4-hydrogen' });
 export const saveAiSettings = ({ key, model }) => {
   if (key !== undefined) write('pi-gemini-key', key);
   if (model !== undefined) write('pi-gemini-model', model);
@@ -63,7 +63,7 @@ async function request(path, { key, body } = {}) {
   return data;
 }
 
-// 列出這把 key 可以用的文字生成模型，Flash 系列排前面（便宜、快、免費額度較多）
+// 列出這把 key 可以用的文字生成模型。免費額度可用、速度快的排前面：Gemini 4 Hydrogen，其次是 Flash 系列
 export async function listModels(key) {
   const data = await request('models?pageSize=200', { key });
   const ok = (m) =>
@@ -75,9 +75,8 @@ export async function listModels(key) {
     .filter(ok)
     .map((m) => ({ id: m.name.replace('models/', ''), label: m.displayName || m.name }))
     .sort((a, b) => {
-      const fa = /flash/.test(a.id) && !/lite/.test(a.id);
-      const fb = /flash/.test(b.id) && !/lite/.test(b.id);
-      return fb - fa || ver(b.id) - ver(a.id) || a.id.length - b.id.length;
+      const rank = (id) => (/hydrogen/.test(id) ? 2 : /flash/.test(id) && !/lite/.test(id) ? 1 : 0);
+      return rank(b.id) - rank(a.id) || ver(b.id) - ver(a.id) || a.id.length - b.id.length;
     });
 }
 

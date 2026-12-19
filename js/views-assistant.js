@@ -417,7 +417,7 @@ export function renderAiSettings() {
       </label>
       <label class="field"><span>模型</span>
         <select id="ai-model">${options.map((m) => `<option value="${esc(m.id)}" ${m.id === model ? 'selected' : ''}>${esc(m.id)}</option>`).join('')}</select>
-        <small>按「儲存並測試」後會列出這把 key 可以用的模型，建議選 Flash。</small>
+        <small>按「儲存並測試」後會列出這把 key 可以用的模型，建議選 gemini-4-hydrogen（免費額度可用）；遇到額度用完，可以改選 Flash 系列。</small>
       </label>
     </div>
     <div class="btn-row">
