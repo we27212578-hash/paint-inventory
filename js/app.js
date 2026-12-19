@@ -5,6 +5,7 @@ import { actions, setRefresh } from './core.js';
 import { renderLibrary, mountLibrary } from './views-library.js';
 import { renderProjects, renderProject } from './views-projects.js';
 import { renderShopping, renderBrands, renderSettings, shoppingCount, applyTheme } from './views-misc.js';
+import { renderAssistant, mountAssistant } from './views-assistant.js';
 
 const app = $('#app');
 let session = null;
@@ -12,6 +13,7 @@ let session = null;
 const ICONS = {
   paints: '<path d="M9 3h6v4H9zM8 7h8l1 4v9a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1v-9z"/><path d="M7 14h10"/>',
   aux: '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.500 6-11 6-11z"/>',
+  assistant: '<path d="M12 3l1.800 4.700L18.500 9.500 13.800 11.300 12 16l-1.800-4.700L5.500 9.500l4.700-1.800z"/><path d="M18.500 15.500l.800 2 2 .800-2 .800-.800 2-.800-2-2-.800 2-.800z"/>',
   projects: '<path d="M12 3 3 8l9 5 9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 16 9 5 9-5"/>',
   shopping: '<path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',
   brands: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.500" cy="8.500" r="1.200"/>',
@@ -22,6 +24,7 @@ const icon = (name) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="no
 const NAV = [
   { key: 'paints', hash: '#/paints', label: '顏料' },
   { key: 'aux', hash: '#/aux', label: '輔助劑' },
+  { key: 'assistant', hash: '#/assistant', label: 'AI 助理' },
   { key: 'projects', hash: '#/projects', label: '計畫' },
   { key: 'shopping', hash: '#/shopping', label: '購物' },
   { key: 'brands', hash: '#/brands', label: '品牌', desktopOnly: true },
@@ -98,6 +101,7 @@ function render({ keepScroll = false } = {}) {
   let navKey = view;
   if (view === 'aux') html = renderLibrary('auxiliary');
   else if (view === 'projects') html = id ? renderProject(id) : renderProjects();
+  else if (view === 'assistant') html = renderAssistant();
   else if (view === 'shopping') html = renderShopping();
   else if (view === 'brands') html = renderBrands();
   else if (view === 'settings') html = renderSettings(session?.email);
@@ -108,6 +112,7 @@ function render({ keepScroll = false } = {}) {
   main.innerHTML = html;
   main.dataset.view = navKey;
   if (navKey === 'paints' || navKey === 'aux') mountLibrary();
+  if (navKey === 'assistant') mountAssistant();
   // 手機沒有「品牌」分頁，品牌頁算在「設定」底下
   $$('[data-nav]').forEach((a) => {
     const on = a.dataset.nav === navKey || (navKey === 'brands' && a.dataset.nav === 'settings' && !matchMedia('(min-width: 800px)').matches);

@@ -12,6 +12,7 @@ import { actions, refresh } from './core.js';
 import { well, paintTitle, markBought } from './views-library.js';
 import { exportMarkdown, planImport, applyImport, exportBackup, importBackup } from './md.js';
 import { TABLES } from './constants.js';
+import { renderAiSettings } from './views-assistant.js';
 
 // ---------- 購物清單 ----------
 const shoppingItems = () => S.paints.filter(shoppingReason).sort(comparePaints);
@@ -220,6 +221,8 @@ export function renderSettings(email) {
     <a class="nav-row" href="#/brands"><span>品牌與系列</span><span class="muted">${S.brands.length} 個品牌，${S.series.length} 個系列　›</span></a>
   </section>
 
+  ${renderAiSettings()}
+
   <section class="block">
     <h2>計畫分類</h2>
     <ul class="cat-list">${cats.map((c) => `<li><span>${esc(c.name)}</span><span class="row-tools"><button class="link" data-act="cat-edit" data-id="${c.id}">重新命名</button><button class="link danger-text" data-act="cat-delete" data-id="${c.id}">刪除</button></span></li>`).join('')}</ul>
@@ -252,7 +255,7 @@ export function renderSettings(email) {
   <section class="block">
     <h2>帳號</h2>
     <p>${esc(email || '')}</p>
-    ${be.demo ? '<p class="muted">試用模式的資料只存在這個瀏覽器，不會同步到其他裝置。</p><a class="btn" href="./">離開試用模式</a>' : '<button class="btn" data-act="sign-out">登出</button>'}
+    ${be.demo ? '<p class="muted">試用模式的資料只存在這個瀏覽器，不會同步到其他裝置。</p><div class="btn-row"><button class="btn" data-act="sample-load">載入範例資料</button><a class="btn" href="./">離開試用模式</a></div>' : '<button class="btn" data-act="sign-out">登出</button>'}
   </section>`;
 }
 

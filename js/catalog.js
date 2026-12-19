@@ -22,6 +22,19 @@ export async function loadCatalog(brand, series) {
   return cache.get(file);
 }
 
+// 載入全部色表（AI 助理用來找「可以買什麼」），每一項帶上品牌與系列
+export async function loadAllCatalogs() {
+  index ??= await fetch('catalog/index.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+  const files = [...new Set(Object.values(index))];
+  const lists = await Promise.all(
+    files.map((file) => {
+      if (!cache.has(file)) cache.set(file, fetch(`catalog/${file}`).then((r) => r.json()).then(build).catch(() => null));
+      return cache.get(file);
+    }),
+  );
+  return lists.filter(Boolean).flatMap((c) => c.items.map((it) => ({ ...it, brand: c.brand, series: c.series })));
+}
+
 // 用色碼找：完全相符優先；只打數字（例如 11108）時，比對結尾
 export function findByCode(catalog, input) {
   const n = normCode(input);

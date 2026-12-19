@@ -135,7 +135,7 @@ function listHtml(cls) {
     return `<div class="empty">
       <p class="empty-title">還沒有任何${noun}</p>
       <p>${cls === 'paint' ? '把手邊的顏料建檔，之後在店裡搜尋色碼，就知道家裡有沒有。' : '稀釋液、緩乾劑、洗筆液這類用品放在這裡。'}</p>
-      <button class="btn primary" data-act="paint-new">新增${noun}</button>
+      <div class="btn-row"><button class="btn primary" data-act="paint-new">新增${noun}</button>${be.demo ? '<button class="btn" data-act="sample-load">載入範例資料</button>' : ''}</div>
     </div>`;
   }
   const shown = all.filter((p) => matches(p, f)).sort(comparePaints);
