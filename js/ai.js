@@ -39,7 +39,7 @@ function friendly(status, message = '') {
   if (status === 403) return 'API key 沒有使用權限，請確認它是在 Google AI Studio 建立的。';
   if (status === 404) return `找不到模型，請到「設定」重新選擇模型。（${message}）`;
   if (status === 429) return '超過免費額度的使用頻率，請等一分鐘再試。';
-  if (status >= 500) return 'Gemini 伺服器忙碌中，請稍後再試。';
+  if (status >= 500) return `Gemini 伺服器忙碌中，請稍後再試。（${status}${message ? `：${message}` : ''}）`;
   return message || `呼叫 Gemini 失敗（${status}）。`;
 }
 
@@ -80,6 +80,19 @@ export async function listModels(key) {
     });
 }
 
+// 備用模型：設定頁測試時取得的清單中，其他的 Flash 模型（不含 Lite），最多 2 個
+export function storedModels() {
+  try {
+    return JSON.parse(localStorage.getItem('pi-gemini-models')) || [];
+  } catch {
+    return [];
+  }
+}
+function fallbackModels(current) {
+  const list = storedModels().map((m) => m.id).filter((id) => id !== current && /flash/.test(id) && !/lite/.test(id));
+  return (list.length ? list : ['gemini-3.8-flash'].filter((id) => id !== current)).slice(0, 2);
+}
+
 // 呼叫一次 Gemini，要求回傳 JSON
 export async function gemini({ system, parts, temperature = 0.4 }) {
   const { key, model } = aiSettings();
@@ -89,21 +102,31 @@ export async function gemini({ system, parts, temperature = 0.4 }) {
     contents: [{ role: 'user', parts }],
     generationConfig: { temperature, responseMimeType: 'application/json' },
   };
+  // 伺服器忙碌（5xx）時：同一個模型重試 2 次，還是失敗就改用備用的 Flash 模型
   let data;
-  try {
-    data = await request(`models/${encodeURIComponent(model)}:generateContent`, { key, body });
-  } catch (e) {
-    if (e.status !== 503) throw e;
-    await new Promise((r) => setTimeout(r, 2000));
-    data = await request(`models/${encodeURIComponent(model)}:generateContent`, { key, body });
+  let used = model;
+  let lastErr;
+  outer: for (const m of [model, ...fallbackModels(model)]) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        data = await request(`models/${encodeURIComponent(m)}:generateContent`, { key, body });
+        used = m;
+        break outer;
+      } catch (e) {
+        lastErr = e;
+        if (!(e.status >= 500)) throw e;
+        if (attempt < 2) await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+      }
+    }
   }
+  if (!data) throw lastErr;
   const cand = data.candidates?.[0];
   const text = (cand?.content?.parts || []).filter((p) => !p.thought && p.text).map((p) => p.text).join('');
   if (!text) {
     const why = cand?.finishReason || data.promptFeedback?.blockReason || '沒有內容';
     throw new Error(`Gemini 沒有回傳結果（${why}），請換個說法再試一次。`);
   }
-  return { text, json: parseJson(text), usage: data.usageMetadata || null, model };
+  return { text, json: parseJson(text), usage: data.usageMetadata || null, model: used, fallback: used !== model };
 }
 
 export function parseJson(text) {

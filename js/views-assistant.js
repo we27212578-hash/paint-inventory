@@ -4,7 +4,7 @@ import { FINISHES } from './constants.js';
 import { esc, $, toast, fail, pickFile, resizeImage, today, confirmModal } from './ui.js';
 import { actions, refresh, go } from './core.js';
 import { well } from './views-library.js';
-import { aiSettings, saveAiSettings, listModels, analyzeRequest, retrieve, advise, validate, deltaE, usable } from './ai.js';
+import { aiSettings, saveAiSettings, listModels, storedModels, analyzeRequest, retrieve, advise, validate, deltaE, usable } from './ai.js';
 import { loadSampleData } from './sample.js';
 
 const EXAMPLES = [
@@ -179,6 +179,7 @@ function renderResult() {
         ${st.savedProject ? `<a class="btn" href="#/projects/${st.savedProject}">查看計畫</a>` : '<button class="btn primary" data-act="ai-save-project">存成計畫</button>'}
       </div>
     </div>
+    ${st.raw.some((x) => x.fallback) ? `<p class="muted">設定的模型 ${esc(aiSettings().model)} 忙碌中，這次改用 ${esc([...new Set(st.raw.filter((x) => x.fallback).map((x) => x.model))].join('、'))} 產生。</p>` : ''}
     ${r.summary ? `<p class="ai-summary">${rich(r.summary)}</p>` : ''}
     ${checkBox}
   </section>
@@ -394,13 +395,6 @@ actions['sample-load'] = async () => {
 };
 
 // ---------------------------------------------------------------- 設定頁的區塊
-const storedModels = () => {
-  try {
-    return JSON.parse(localStorage.getItem('pi-gemini-models')) || [];
-  } catch {
-    return [];
-  }
-};
 
 export function renderAiSettings() {
   const { key, model } = aiSettings();
