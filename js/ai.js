@@ -38,7 +38,7 @@ function friendly(status, message = '') {
   if (status === 400 && /api key/i.test(message)) return 'API key 不正確，請到「設定」重新貼上。';
   if (status === 403) return 'API key 沒有使用權限，請確認它是在 Google AI Studio 建立的。';
   if (status === 404) return `找不到模型，請到「設定」重新選擇模型。（${message}）`;
-  if (status === 429) return '超過免費額度的使用頻率，請等一分鐘再試。';
+  if (status === 429) return '免費額度用完了：每分鐘的次數用完請等一分鐘；每日額度用完要等到台灣時間下午 4 點（太平洋時間午夜）重置，或到「設定」改選其他模型。';
   if (status >= 500) return `Gemini 伺服器忙碌中，請稍後再試。（${status}${message ? `：${message}` : ''}）`;
   return message || `呼叫 Gemini 失敗（${status}）。`;
 }
@@ -102,20 +102,22 @@ export async function gemini({ system, parts, temperature = 0.4 }) {
     contents: [{ role: 'user', parts }],
     generationConfig: { temperature, responseMimeType: 'application/json' },
   };
-  // 伺服器忙碌（5xx）時：同一個模型重試 2 次，還是失敗就改用備用的 Flash 模型
+  // 伺服器忙碌（5xx）：同一個模型再試 1 次；額度用完（429）：不重試。兩種情況最後都改用備用的 Flash 模型。
+  // 每個模型的免費額度是分開算的，所以換模型通常就能繼續用。重試次數刻意壓低，避免浪費每日額度。
   let data;
   let used = model;
   let lastErr;
   outer: for (const m of [model, ...fallbackModels(model)]) {
-    for (let attempt = 0; attempt < 3; attempt++) {
+    for (let attempt = 0; attempt < 2; attempt++) {
       try {
         data = await request(`models/${encodeURIComponent(m)}:generateContent`, { key, body });
         used = m;
         break outer;
       } catch (e) {
         lastErr = e;
+        if (e.status === 429) break; // 換下一個模型
         if (!(e.status >= 500)) throw e;
-        if (attempt < 2) await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+        if (attempt === 0) await new Promise((r) => setTimeout(r, 2000));
       }
     }
   }

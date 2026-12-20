@@ -200,7 +200,7 @@ function renderResult() {
         ${st.savedProject ? `<a class="btn" href="#/projects/${st.savedProject}">查看計畫</a>` : '<button class="btn primary" data-act="ai-save-project">存成計畫</button>'}
       </div>
     </div>
-    ${st.raw.some((x) => x.fallback) ? `<p class="muted">設定的模型 ${esc(aiSettings().model)} 忙碌中，這次改用 ${esc([...new Set(st.raw.filter((x) => x.fallback).map((x) => x.model))].join('、'))} 產生。</p>` : ''}
+    ${st.raw.some((x) => x.fallback) ? `<p class="muted">設定的模型 ${esc(aiSettings().model)} 忙碌或額度用完，這次改用 ${esc([...new Set(st.raw.filter((x) => x.fallback).map((x) => x.model))].join('、'))} 產生。</p>` : ''}
     ${a.assumption ? `<p class="ai-summary"><span class="tag">AI 的假設</span> ${esc(a.assumption)}。想要不同的結果，可以把需求寫得更具體再產生一次。</p>` : ''}
     ${r.summary ? `<p class="ai-summary">${rich(r.summary)}</p>` : ''}
     ${checkBox}
