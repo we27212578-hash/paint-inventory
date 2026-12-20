@@ -7,6 +7,8 @@ import { well } from './views-library.js';
 import { aiSettings, saveAiSettings, listModels, storedModels, analyzeRequest, retrieve, advise, validate, deltaE, usable } from './ai.js';
 import { loadSampleData } from './sample.js';
 
+const DEMO_KEY = 'paint-inventory-demo'; // 與 backend.js 的 localBackend 相同
+
 const EXAMPLES = [
   '我想把一台鋼彈塗成紅白配色，帶一點金屬感。',
   '二戰德軍戰車，暗黃色底加上綠色和紅棕色迷彩，要有舊化的感覺。',
@@ -26,6 +28,7 @@ const st = {
   stage: null, // 進行中的步驟
   done: new Set(),
   error: '',
+  offTopic: '',
   analysis: null,
   retrieval: null,
   advicePrompt: '',
@@ -37,7 +40,7 @@ const st = {
 };
 
 const reset = () => {
-  Object.assign(st, { stage: null, error: '', analysis: null, retrieval: null, advicePrompt: '', raw: [], result: null, issues: [], savedProject: null });
+  Object.assign(st, { stage: null, error: '', offTopic: '', analysis: null, retrieval: null, advicePrompt: '', raw: [], result: null, issues: [], savedProject: null });
   st.done = new Set();
   st.added = new Map();
 };
@@ -101,12 +104,13 @@ export function renderAssistant() {
     </div>
     <div class="btn-row">
       <button class="btn primary" data-act="ai-run" ${running || !key ? 'disabled' : ''}>${running ? '產生中…' : '產生建議'}</button>
-      ${st.result || st.error ? `<button class="btn" data-act="ai-clear" ${running ? 'disabled' : ''}>清除結果</button>` : ''}
+      ${st.result || st.error || st.offTopic ? `<button class="btn" data-act="ai-clear" ${running ? 'disabled' : ''}>清除結果</button>` : ''}
     </div>
     <p class="muted">模型：${esc(model)}</p>
   </section>
 
-  ${running || st.done.size || st.error ? renderProgress() : ''}
+  ${(running || st.done.size || st.error) && !st.offTopic ? renderProgress() : ''}
+  ${st.offTopic ? `<div class="notice warn"><p><b>這不像是塗裝需求，所以沒有產生建議。</b>AI 的判斷：${esc(st.offTopic)}</p><p class="muted">請描述想塗裝的模型、公仔或場景，例如「1/35 德軍虎式戰車，三色迷彩」，或附上參考圖。</p></div>` : ''}
   ${st.error ? `<div class="notice error"><p><b>發生錯誤：</b>${esc(st.error)}</p></div>` : ''}
   ${st.result ? safeResult() : ''}`;
 }
@@ -197,6 +201,7 @@ function renderResult() {
       </div>
     </div>
     ${st.raw.some((x) => x.fallback) ? `<p class="muted">設定的模型 ${esc(aiSettings().model)} 忙碌中，這次改用 ${esc([...new Set(st.raw.filter((x) => x.fallback).map((x) => x.model))].join('、'))} 產生。</p>` : ''}
+    ${a.assumption ? `<p class="ai-summary"><span class="tag">AI 的假設</span> ${esc(a.assumption)}。想要不同的結果，可以把需求寫得更具體再產生一次。</p>` : ''}
     ${r.summary ? `<p class="ai-summary">${rich(r.summary)}</p>` : ''}
     ${checkBox}
   </section>
@@ -285,9 +290,16 @@ actions['ai-run'] = async () => {
   };
   try {
     step('analyze');
-    const { analysis, raw: raw1 } = await analyzeRequest({ text: st.text, image: st.image });
+    const { analysis, raw: raw1, offTopic } = await analyzeRequest({ text: st.text, image: st.image });
     st.analysis = analysis;
     st.raw.push(raw1);
+    if (offTopic) {
+      st.offTopic = offTopic;
+      st.done.add('analyze');
+      st.stage = null;
+      refresh();
+      return;
+    }
 
     step('retrieve');
     st.retrieval = await retrieve(analysis);
@@ -409,6 +421,20 @@ actions['ai-save-project'] = async () => {
     await loadAll();
     refresh();
   }
+};
+
+actions['demo-reset'] = async () => {
+  const ok = await confirmModal({
+    title: '清除試用資料？',
+    body: '這個瀏覽器裡的試用資料（顏料、計畫、購物清單）會全部刪除，回到第一次打開的狀態。Gemini API key 會保留。',
+    ok: '全部清除',
+    danger: true,
+  });
+  if (!ok) return;
+  try {
+    localStorage.removeItem(DEMO_KEY);
+  } catch { /* 無法存取 */ }
+  location.reload();
 };
 
 actions['sample-load'] = async () => {

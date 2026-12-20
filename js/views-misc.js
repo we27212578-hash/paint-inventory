@@ -255,7 +255,7 @@ export function renderSettings(email) {
   <section class="block">
     <h2>帳號</h2>
     <p>${esc(email || '')}</p>
-    ${be.demo ? '<p class="muted">試用模式的資料只存在這個瀏覽器，不會同步到其他裝置。</p><div class="btn-row"><button class="btn" data-act="sample-load">載入範例資料</button><a class="btn" href="./">離開試用模式</a></div>' : '<button class="btn" data-act="sign-out">登出</button>'}
+    ${be.demo ? '<p class="muted">試用模式的資料只存在這個瀏覽器，不會同步到其他裝置。</p><div class="btn-row"><button class="btn" data-act="sample-load">載入範例資料</button><button class="btn danger-text" data-act="demo-reset">清除試用資料</button><a class="btn" href="./">離開試用模式</a></div>' : '<button class="btn" data-act="sign-out">登出</button>'}
   </section>`;
 }
 

@@ -177,15 +177,23 @@ const ANALYZE_SYSTEM = `你是專業的模型塗裝顧問。使用者會描述�
 - finish 只能是 matt（消光）、satin（半光）、gloss（亮光）、metallic（金屬）其中之一。
 - keywords_en 是 3～6 個英文顏色詞，用來在顏料色名中搜尋，例如 ["red","scarlet","crimson"]；金屬色要包含 silver、steel、aluminium、gunmetal 這類詞。
 - 不要推薦任何品牌或色號，這一步只描述顏色。
+- relevant：需求是否跟模型、公仔、微縮場景等塗裝有關。問天氣、聊天、寫程式這類無關需求請設為 false，parts 留空陣列，reason 用一句話說明為什麼無關。
+- assumption：描述不夠具體時（例如只說「一台車」），寫出你做了什麼假設，例如「沒有指定車種，以紅色跑車為例」；描述具體時留空字串。
+- 看參考圖時，不確定確切型號就用一般描述（例如「黑暗天使塗裝的星際戰士坦克」），不要猜特定型號名稱；以圖中實際看到的顏色為準。
 
 只輸出 JSON，格式：
-{"subject":"作品簡稱","parts":[{"name":"部位","color_zh":"顏色描述","hex":"#RRGGBB","finish":"matt","keywords_en":["..."]}],"notes":"風格或質感補充（可空白）"}`;
+{"relevant":true,"reason":"","assumption":"","subject":"作品簡稱","parts":[{"name":"部位","color_zh":"顏色描述","hex":"#RRGGBB","finish":"matt","keywords_en":["..."]}],"notes":"風格或質感補充（可空白）"}`;
 
 export async function analyzeRequest({ text, image }) {
   const parts = [{ text: `想塗裝的東西：${text || '（沒有文字，請依參考圖判斷）'}` }];
   if (image) parts.push({ inline_data: { mime_type: image.mime, data: image.base64 } });
   const r = await gemini({ system: ANALYZE_SYSTEM, parts, temperature: 0.3 });
   const j = r.json || {};
+  j.assumption = String(j.assumption || '').trim();
+  if (j.relevant === false) {
+    // 與塗裝無關：不檢索、不產生建議
+    return { analysis: { ...j, parts: [] }, raw: r, offTopic: String(j.reason || '').trim() || '這個需求看起來跟模型塗裝無關。' };
+  }
   const list = Array.isArray(j.parts) ? j.parts : [];
   j.parts = list.slice(0, 6).map((p, i) => ({
     name: String(p.name || `部位 ${i + 1}`),
