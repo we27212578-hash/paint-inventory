@@ -191,7 +191,7 @@ export async function analyzeRequest({ text, image }) {
   if (image) parts.push({ inline_data: { mime_type: image.mime, data: image.base64 } });
   const r = await gemini({ system: ANALYZE_SYSTEM, parts, temperature: 0.3 });
   const j = r.json || {};
-  j.assumption = String(j.assumption || '').trim();
+  j.assumption = String(j.assumption || '').trim().replace(/[。．.\s]+$/, '');
   if (j.relevant === false) {
     // 與塗裝無關：不檢索、不產生建議
     return { analysis: { ...j, parts: [] }, raw: r, offTopic: String(j.reason || '').trim() || '這個需求看起來跟模型塗裝無關。' };
